@@ -21,6 +21,8 @@ import kotlin.math.roundToInt
 private const val SIZE = 25
 private const val MAX = 2047
 private const val IDLE_MS = 3000L
+private val DISCOVER = "GLYPH_DISCOVER".toByteArray()
+private val HERE = "GLYPH_HERE".toByteArray()
 
 // Drawn pixel-for-pixel; scaling the 512px preview drawable down is what made it look dotty
 private val ICON_ROWS = listOf(
@@ -75,6 +77,7 @@ class MainService : GlyphMatrixService("Main-Service") {
 
     override fun performOnServiceConnected(context: Context, glyphMatrixManager: GlyphMatrixManager) {
         matrixManager = glyphMatrixManager
+        ErrorMessages.toyActive.value = true
         showIcon()
 
         bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -94,6 +97,7 @@ class MainService : GlyphMatrixService("Main-Service") {
         stopUdpReceiver()
         bgScope.cancel()
         matrixManager = null
+        ErrorMessages.toyActive.value = false
     }
 
     private fun showIcon() = draw(ICON)
@@ -106,6 +110,12 @@ class MainService : GlyphMatrixService("Main-Service") {
     }
 
     private fun onPacket(data: ByteArray) {
+        // Quick pair: the PC broadcasts this to find the phone; answering tells it our IP
+        if (data.contentEquals(DISCOVER)) {
+            udpReceiver?.reply(HERE)
+            ErrorMessages.error.value = "Paired with PC"
+            return
+        }
         val pixels = decodeFrame(data)
         if (pixels.size != SIZE * SIZE) {
             ErrorMessages.error.value = "Invalid frame size: ${pixels.size}"

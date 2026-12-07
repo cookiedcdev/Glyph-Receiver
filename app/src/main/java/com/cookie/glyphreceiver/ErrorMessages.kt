@@ -8,4 +8,6 @@ object ErrorMessages {
     val pixels = MutableStateFlow("None")
     val pixelArray = MutableStateFlow<IntArray?>(null)
     val isStarted = MutableStateFlow(false)
+    /** True while the toy is the one shown on the matrix; the UDP receiver only runs then. */
+    val toyActive = MutableStateFlow(false)
 }

@@ -174,6 +174,20 @@ fun UdpScreen(onNavigateToAbout: () -> Unit = {}) {
                 modifier = Modifier.padding(top = 4.dp)
             )
 
+            val toyActive by ErrorMessages.toyActive.collectAsState()
+            if (!toyActive) {
+                Text(
+                    text = "TOY NOT ACTIVE · SHORT-PRESS THE GLYPH BUTTON\nUNTIL GLYPH RECEIVER IS SHOWING",
+                    color = Color(0xFFE53935),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    lineHeight = 16.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
             // Battery divider label
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
