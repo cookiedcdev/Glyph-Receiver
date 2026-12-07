@@ -15,6 +15,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 private const val SIZE = 25
 private const val MAX = 2047
@@ -55,6 +57,13 @@ internal fun decodeFrame(data: ByteArray): IntArray =
     if (data.size == SIZE * SIZE) IntArray(data.size) { (data[it].toInt() and 0xFF) * MAX / 255 }
     else String(data, Charsets.UTF_8).split(",").mapNotNull { it.trim().toIntOrNull() }.toIntArray()
 
+/** Brightness 0..1 and gamma (1 = linear) applied to a 0..2047 frame. */
+internal fun applyLevels(frame: IntArray, brightness: Float, gamma: Float): IntArray =
+    IntArray(frame.size) { i ->
+        val v = frame[i].coerceIn(0, MAX) / MAX.toFloat()
+        (v.pow(gamma) * brightness * MAX).roundToInt()
+    }
+
 class MainService : GlyphMatrixService("Main-Service") {
 
     private lateinit var bgScope: CoroutineScope
@@ -62,13 +71,17 @@ class MainService : GlyphMatrixService("Main-Service") {
     private var udpJob: Job? = null
     private var idleJob: Job? = null
     private var matrixManager: GlyphMatrixManager? = null
-    @Volatile private var paused = false
+    @Volatile private var current: IntArray = ICON // last raw frame, before brightness/gamma
 
     override fun performOnServiceConnected(context: Context, glyphMatrixManager: GlyphMatrixManager) {
         matrixManager = glyphMatrixManager
         showIcon()
 
         bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        // Redraw when the sliders move, so the change shows even without new frames
+        bgScope.launch {
+            combine(AppSettings.brightness, AppSettings.gamma) { _, _ -> }.collect { draw(current) }
+        }
         // React to Start/Stop and port changes while the toy is active, not just on connect
         bgScope.launch {
             combine(ErrorMessages.isStarted, AppSettings.udpPort) { started, _ -> started }
@@ -83,29 +96,30 @@ class MainService : GlyphMatrixService("Main-Service") {
         matrixManager = null
     }
 
-    private fun showIcon() {
-        matrixManager?.setMatrixFrame(ICON)
+    private fun showIcon() = draw(ICON)
+
+    private fun draw(raw: IntArray) {
+        current = raw
+        val out = applyLevels(raw, AppSettings.brightness.value, AppSettings.gamma.value)
+        ErrorMessages.pixelArray.value = out
+        matrixManager?.setMatrixFrame(out)
     }
 
     private fun onPacket(data: ByteArray) {
-        if (paused) return
         val pixels = decodeFrame(data)
-        ErrorMessages.pixelArray.value = pixels
         if (pixels.size != SIZE * SIZE) {
             ErrorMessages.error.value = "Invalid frame size: ${pixels.size}"
             return
         }
         ErrorMessages.error.value = "Receiving"
-        matrixManager?.setMatrixFrame(pixels)
+        draw(pixels)
 
         // Fall back to the icon if the sender goes quiet, instead of freezing on the last frame
         idleJob?.cancel()
         idleJob = bgScope.launch {
             delay(IDLE_MS)
-            if (!paused) {
-                showIcon()
-                ErrorMessages.error.value = "Waiting for frames"
-            }
+            showIcon()
+            ErrorMessages.error.value = "Waiting for frames"
         }
     }
 
@@ -141,10 +155,19 @@ class MainService : GlyphMatrixService("Main-Service") {
         showIcon()
     }
 
-    // Long-press the Glyph Button to freeze/unfreeze the current frame
+    // Long-press the Glyph Button: tell the PC sender (it decides what to do, e.g. play/pause)
     override fun onTouchPointLongPress() {
-        paused = !paused
-        ErrorMessages.error.value = if (paused) "Paused (long-press to resume)" else "Resumed"
-        if (paused) idleJob?.cancel()
+        val receiver = udpReceiver
+        bgScope.launch { // network can't run on the main thread
+            val sent = try {
+                receiver?.reply("LONGPRESS".toByteArray()) == true
+            } catch (e: Exception) {
+                false
+            }
+            ErrorMessages.error.value = if (sent) "Long-press sent to PC" else "Long-press: no PC connected"
+        }
     }
+
+    // Always-On Display asks the toy to refresh; redraw whatever is current
+    override fun onAod() = draw(current)
 }

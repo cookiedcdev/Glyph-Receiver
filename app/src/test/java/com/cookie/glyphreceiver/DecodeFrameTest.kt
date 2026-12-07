@@ -1,5 +1,6 @@
 package com.cookie.glyphreceiver
 
+import com.cookie.glyphreceiver.services.main.applyLevels
 import com.cookie.glyphreceiver.services.main.decodeFrame
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -11,6 +12,13 @@ class DecodeFrameTest {
         assertEquals(625, f.size)
         assertEquals(2047, f[0])
         assertEquals(0, f[1])
+    }
+
+    @Test fun levelsScaleAndCurve() {
+        val f = intArrayOf(0, 2047, 1024)
+        assertArrayEquals(f, applyLevels(f, 1f, 1f)) // defaults change nothing
+        assertEquals(1024, applyLevels(f, 0.5f, 1f)[1])
+        assertEquals(512, applyLevels(f, 1f, 2f)[2]) // gamma darkens mid-tones
     }
 
     @Test fun textFrameStillWorks() {

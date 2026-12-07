@@ -28,6 +28,7 @@ abstract class GlyphMatrixService(private val tag: String) : Service() {
                                     GlyphToy.EVENT_ACTION_DOWN -> onTouchPointPressed()
                                     GlyphToy.EVENT_ACTION_UP -> onTouchPointReleased()
                                     GlyphToy.EVENT_CHANGE -> onTouchPointLongPress()
+                                    GlyphToy.EVENT_AOD -> onAod()
                                 }
                             }
                         }
@@ -92,6 +93,8 @@ abstract class GlyphMatrixService(private val tag: String) : Service() {
     open fun onTouchPointPressed() {}
     open fun onTouchPointLongPress() {}
     open fun onTouchPointReleased() {}
+    /** Sent periodically while the toy is shown on Always-On Display. */
+    open fun onAod() {}
 
     private companion object {
         private val LOG_TAG = GlyphMatrixService::class.java.simpleName

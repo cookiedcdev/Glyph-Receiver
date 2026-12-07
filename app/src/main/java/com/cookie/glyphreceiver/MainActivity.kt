@@ -77,7 +77,6 @@ fun UdpScreen(onNavigateToAbout: () -> Unit = {}) {
     LaunchedEffect(pixelArray) {
         if (pixelArray != null && pixelArray!!.size == 625) {
             frameData.value = pixelArray
-            ErrorMessages.error.value = ""
         } else if (pixelArray != null) {
             ErrorMessages.error.value = "Invalid pixel array size: ${pixelArray!!.size}"
         }
@@ -202,7 +201,16 @@ fun UdpScreen(onNavigateToAbout: () -> Unit = {}) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(100.dp))
+            //LEVELS
+            val brightness by AppSettings.brightness.collectAsState()
+            val gamma by AppSettings.gamma.collectAsState()
+            LevelSlider("BRIGHTNESS", "${(brightness * 100).toInt()}%", brightness, 0.05f..1f) {
+                AppSettings.brightness.value = it
+            }
+            LevelSlider("GAMMA", "%.1f".format(gamma), gamma, 0.5f..3f) {
+                AppSettings.gamma.value = it
+            }
+            Spacer(modifier = Modifier.height(8.dp))
 
             //PORT
             Card(
@@ -340,6 +348,31 @@ fun UdpScreen(onNavigateToAbout: () -> Unit = {}) {
                 Spacer(modifier = Modifier.weight(0.1f))
             }
         }
+    }
+}
+
+@Composable
+fun LevelSlider(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(label, color = Color(0xFF888888), fontSize = 11.sp, letterSpacing = 2.sp, modifier = Modifier.width(100.dp))
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            modifier = Modifier.weight(1f).height(36.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = Color.White,
+                inactiveTrackColor = Color(0xFF333333)
+            )
+        )
+        Text(valueText, color = Color.White, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.width(44.dp))
     }
 }
 
