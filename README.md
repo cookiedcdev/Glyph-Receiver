@@ -4,12 +4,14 @@
   src="https://img.shields.io/github/downloads/cookiedcdev/Glyph-Receiver/total?style=for-the-badge&logo=github&label=Total%20app%20downloads%20from%20github:&color=ff0000&labelColor=000000"
   style="height:40px; border-radius:12px;">
 
+Mirror your PC screen on the Nothing Phone (3) Glyph Matrix, and use the Glyph Button as a remote for your PC.
+
 ---
 
 ## How to use the app?
 
 1. **Download everything**
-   - Download the latest **APK** from the Releases section  
+   - Download the latest **APK** from the Releases section
    - Download this repository (includes the script and `requirements.txt`)
 
 2. **Set up the script**
@@ -17,16 +19,54 @@
      ```bash
      pip install -r requirements.txt
      ```
-   - Run the script and follow the instructions
-   - The script will ask you to **specify a port** - make sure to remember it as it will be needed later on
 
-3. **Install and configure the app**
-   - Install the APK on your phone  
-   - Enter the **same port** you set in the script
+3. **Set up your phone**
+   - Install the APK
+   - Short-press the Glyph Button until **Glyph Receiver** is showing on the Glyph Matrix
+   - Open the app and press **Start**
 
 4. **Start using**
-   - Run the script on your computer  
-   - Open the app and press **Start**  
-   - Make sure to have the Glyph Receiver toy running after you press start (this will be fixed in a future patch)
+   - Run the script on your computer:
+     ```bash
+     python glyphreceiver.py
+     ```
+   - Choose **1** to mirror your screen or **2** for remote only
+   - The script finds your phone automatically (both need to be on the same Wi-Fi)
 
 ---
+
+## Glyph Remote
+
+Long-press the Glyph Button, then let go. The Glyph Matrix shows what will happen:
+
+| Long-press | Action |
+|---|---|
+| Once | Play / pause |
+| Twice | Next track |
+| Three times | Mute mic |
+
+### Change the actions
+
+Edit `remote_config.json` (created next to the script the first time you run it):
+
+```json
+{
+  "press_once": "playpause",
+  "press_twice": "next",
+  "press_three_times": "mute",
+  "mute_hotkey": "ctrl+shift+m"
+}
+```
+
+Available actions: `playpause`, `next`, `prev`, `volup`, `voldown`, `mute`, `lock`, `screenshot`,
+`hotkey:ctrl+alt+r` (any key combo), `run:notepad` (any program).
+
+`mute` presses `mute_hotkey`. Set the same shortcut as your mute key in Discord or Teams.
+
+---
+
+## Tips
+
+- Adjust **brightness** and **gamma** on the Mirror tab if the image looks washed out
+- If the script can't find your phone, make sure Glyph Receiver is showing on the matrix and you pressed **Start**
+- After updating the app, select Glyph Receiver on the matrix again
