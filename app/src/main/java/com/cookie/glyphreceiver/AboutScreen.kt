@@ -11,7 +11,20 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -110,6 +123,71 @@ fun GlyphTabBar(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+private class Release(val version: String, val url: String)
+
+private fun versionOf(text: String) = Regex("""\d+(\.\d+)+""").find(text)?.value
+
+/** True when [a] is a higher dotted version than [b]. */
+internal fun isNewer(a: String, b: String): Boolean {
+    val x = a.split('.').map { it.toIntOrNull() ?: 0 }
+    val y = b.split('.').map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(x.size, y.size)) {
+        val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
+        if (d != 0) return d > 0
+    }
+    return false
+}
+
+/** Newest GitHub release (pre-releases included); the version comes from the tag, name or APK file name. */
+private fun fetchLatestRelease(): Release? {
+    val conn = URL("https://api.github.com/repos/cookiedcdev/Glyph-Receiver/releases?per_page=1")
+        .openConnection() as HttpURLConnection
+    conn.connectTimeout = 8000
+    conn.readTimeout = 8000
+    conn.setRequestProperty("Accept", "application/vnd.github+json")
+    val json = try { conn.inputStream.bufferedReader().readText() } finally { conn.disconnect() }
+    val release = JSONArray(json).optJSONObject(0) ?: return null
+    val assets = release.getJSONArray("assets")
+    val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
+        .firstOrNull { it.getString("name").endsWith(".apk") }
+    val version = versionOf(release.optString("tag_name")) ?: versionOf(release.optString("name"))
+        ?: apk?.let { versionOf(it.getString("name")) } ?: return null
+    return Release(version, apk?.getString("browser_download_url") ?: release.getString("html_url"))
+}
+
+@Composable
+private fun UpdateCheck() {
+    val context = LocalContext.current
+    val current = remember {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
+    }
+    var status by remember { mutableStateOf("Checking for updates…") }
+    var release by remember { mutableStateOf<Release?>(null) }
+    LaunchedEffect(Unit) {
+        val latest = withContext(Dispatchers.IO) { runCatching { fetchLatestRelease() }.getOrNull() }
+        status = when {
+            latest == null -> "Couldn't check for updates"
+            isNewer(latest.version, current) -> { release = latest; "Version ${latest.version} is out" }
+            else -> "You're up to date"
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(status, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        release?.let { r ->
+            Text(
+                "DOWNLOAD",
+                color = NothingRed,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+                modifier = Modifier
+                    .clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url))) }
+                    .padding(8.dp)
+            )
+        }
+    }
+}
+
 @Composable
 fun AboutScreen() {
     Column(
@@ -139,6 +217,8 @@ fun AboutScreen() {
                     "3. Run the Glyph Receiver script on your PC"
             )
         }
+
+        SectionCard("UPDATES", MiddleCardShape) { UpdateCheck() }
 
         SectionCard("DEVELOPER", BottomCardShape) {
             Text(

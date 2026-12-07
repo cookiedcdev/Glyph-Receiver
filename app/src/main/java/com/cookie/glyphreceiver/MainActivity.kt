@@ -78,7 +78,7 @@ fun UdpScreen() {
     val frameData = remember { mutableStateOf<IntArray?>(null) }
     val scope = rememberCoroutineScope()
     var portText by remember { mutableStateOf(AppSettings.udpPort.value.toString()) }
-    var isRunning by remember { mutableStateOf(ErrorMessages.isStarted.value) } // survives switching tabs
+    val isRunning by ErrorMessages.isStarted.collectAsState() // one source of truth for every tab
 
     LaunchedEffect(pixelArray) {
         if (pixelArray != null && pixelArray!!.size == 625) {
@@ -332,8 +332,7 @@ fun UdpScreen() {
                     Button(
                         onClick = {
                             scope.launch {
-                                isRunning = !isRunning
-                                ErrorMessages.isStarted.value = isRunning
+                                ErrorMessages.isStarted.value = !isRunning
                             }
                         },
                         modifier = Modifier
