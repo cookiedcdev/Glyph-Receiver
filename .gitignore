@@ -14,3 +14,9 @@
 .cxx
 local.properties
 .kotlin
+
+# Signing keys - never share these
+*.jks
+*.keystore
+/app/release
+/.idea/deploymentTargetSelector.xml

@@ -24,6 +24,7 @@ abstract class GlyphMatrixService(private val tag: String) : Service() {
                     msg.data?.let { data ->
                         if (data.containsKey(KEY_DATA)) {
                             data.getString(KEY_DATA)?.let { value ->
+                                Log.d(LOG_TAG, "$tag: glyph event $value")
                                 when (value) {
                                     GlyphToy.EVENT_ACTION_DOWN -> onTouchPointPressed()
                                     GlyphToy.EVENT_ACTION_UP -> onTouchPointReleased()

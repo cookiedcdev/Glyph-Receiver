@@ -1,0 +1,6 @@
+{
+  "press_once": "playpause",
+  "press_twice": "next",
+  "press_three_times": "mute",
+  "mute_hotkey": "ctrl+shift+m"
+}

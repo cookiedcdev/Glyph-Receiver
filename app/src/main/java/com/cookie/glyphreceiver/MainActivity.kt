@@ -21,11 +21,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.DesktopAccessDisabled
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,11 +54,17 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = Color.Black
                 ) {
-                    UdpScreen(
-                        onNavigateToAbout = {
-                            startActivity(Intent(this, PageTwoActivity::class.java))
+                    var tab by rememberSaveable { mutableIntStateOf(0) }
+                    Column(Modifier.fillMaxSize().background(Color.Black)) {
+                        Box(Modifier.weight(1f)) {
+                            when (tab) {
+                                0 -> UdpScreen()
+                                1 -> RemoteScreen()
+                                else -> AboutScreen()
+                            }
                         }
-                    )
+                        GlyphTabBar(listOf("MIRROR", "REMOTE", "ABOUT"), tab) { tab = it }
+                    }
                 }
             }
         }
@@ -66,13 +72,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun UdpScreen(onNavigateToAbout: () -> Unit = {}) {
+fun UdpScreen() {
     val error by ErrorMessages.error.collectAsState()
     val pixelArray by ErrorMessages.pixelArray.collectAsState()
     val frameData = remember { mutableStateOf<IntArray?>(null) }
     val scope = rememberCoroutineScope()
     var portText by remember { mutableStateOf(AppSettings.udpPort.value.toString()) }
-    var isRunning by remember { mutableStateOf(false) }
+    var isRunning by remember { mutableStateOf(ErrorMessages.isStarted.value) } // survives switching tabs
 
     LaunchedEffect(pixelArray) {
         if (pixelArray != null && pixelArray!!.size == 625) {
@@ -114,7 +120,7 @@ fun UdpScreen(onNavigateToAbout: () -> Unit = {}) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .systemBarsPadding()
+                .statusBarsPadding()
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -134,21 +140,12 @@ fun UdpScreen(onNavigateToAbout: () -> Unit = {}) {
                     fontFamily = NothingFont,
                     letterSpacing = 0.5.sp
                 )
-                IconButton(onClick = onNavigateToAbout) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = "About",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
             }
 
             //GLYPH PREVIEW
             Box(
                 modifier = Modifier
-                    .size(280.dp)
-                    .padding(vertical = 8.dp),
+                    .size(250.dp), // exactly the 25 x 10dp grid; leaves room for the tab bar
                 contentAlignment = Alignment.Center
             ) {
                 GlyphMatrixPreview(frameData.value)
@@ -177,7 +174,7 @@ fun UdpScreen(onNavigateToAbout: () -> Unit = {}) {
             val toyActive by ErrorMessages.toyActive.collectAsState()
             if (!toyActive) {
                 Text(
-                    text = "TOY NOT ACTIVE · SHORT-PRESS THE GLYPH BUTTON\nUNTIL GLYPH RECEIVER IS SHOWING",
+                    text = "SHOW GLYPH RECEIVER ON THE GLYPH MATRIX",
                     color = Color(0xFFE53935),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -191,7 +188,7 @@ fun UdpScreen(onNavigateToAbout: () -> Unit = {}) {
             // Battery divider label
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(top = 14.dp, bottom = 14.dp)
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
             ) {
                 Text(
                     text = "BATTERY",
@@ -365,6 +362,7 @@ fun UdpScreen(onNavigateToAbout: () -> Unit = {}) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class) // custom thumb/track slots
 @Composable
 fun LevelSlider(
     label: String,
@@ -375,16 +373,19 @@ fun LevelSlider(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(label, color = Color(0xFF888888), fontSize = 11.sp, letterSpacing = 2.sp, modifier = Modifier.width(100.dp))
+        // Thin line + round thumb, matching the battery bar rather than Material's chunky default
         Slider(
             value = value,
             onValueChange = onChange,
             valueRange = range,
             modifier = Modifier.weight(1f).height(36.dp),
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color.White,
-                inactiveTrackColor = Color(0xFF333333)
-            )
+            thumb = { Box(Modifier.size(14.dp).background(Color.White, CircleShape)) },
+            track = {
+                val fraction = (value - range.start) / (range.endInclusive - range.start)
+                Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF333333))) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.White))
+                }
+            }
         )
         Text(valueText, color = Color.White, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.width(44.dp))
     }
@@ -449,45 +450,17 @@ fun getBatteryLevel(context: Context): Int {
 }
 @Composable
 fun GlyphMatrixPreview(frameData: IntArray?) {
-    if (frameData == null) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
+    // Round LEDs in the matrix's circle, like the phone; the outline shows even before frames arrive
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        DotMatrix(frameData, Modifier.fillMaxSize().padding(bottom = 12.dp)) // breathing room above the title
+        if (frameData == null) {
             Text(
-                text = "Waiting...",
-                color = Color(0xFF444444),
-                fontSize = 14.sp
+                text = "WAITING",
+                color = Color(0xFF666666),
+                fontSize = 12.sp,
+                letterSpacing = 3.sp,
+                fontFamily = NothingFont
             )
-        }
-        return
-    }
-
-    val size = 25
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        for (y in 0 until size) {
-            Row {
-                for (x in 0 until size) {
-                    val index = y * size + x
-                    val brightness = if (index < frameData.size) frameData[index] else 0
-                    val colorValue = (brightness.toFloat() / 2047f).coerceIn(0f, 1f)
-                    Box(
-                        Modifier
-                            .size(10.dp)
-                            .padding(0.5.dp)
-                            .background(
-                                if (colorValue > 0f)
-                                    Color(colorValue, colorValue, colorValue)
-                                else
-                                    Color(0xFF1A1A1A)
-                            )
-                    )
-                }
-            }
         }
     }
 }

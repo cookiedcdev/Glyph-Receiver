@@ -32,12 +32,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Page Two Activity -->
-        <activity
-            android:name=".PageTwoActivity"
-            android:exported="true"
-            android:theme="@style/Theme.NothingAndroidSDKDemo" />
-
         <!-- Basic Demo Service -->
         <service
             android:name=".services.main.MainService"
